@@ -732,8 +732,8 @@ impl<T> YouTubeListMapper<T> {
                         .overlays
                         .first()
                         .and_then(|ol| {
-                            ol.thumbnail_overlay_badge_view_model
-                                .thumbnail_badges
+                            ol.thumbnail_bottom_overlay_view_model
+                                .badges
                                 .first()
                         })
                         .and_then(|badge| {
@@ -781,8 +781,8 @@ impl<T> YouTubeListMapper<T> {
                         .overlays
                         .first()
                         .and_then(|ol| {
-                            ol.thumbnail_overlay_badge_view_model
-                                .thumbnail_badges
+                            ol.thumbnail_bottom_overlay_view_model
+                                .badges
                                 .first()
                         })
                         .and_then(|badge| {
