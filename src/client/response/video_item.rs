@@ -742,15 +742,19 @@ impl<T> YouTubeListMapper<T> {
                 }))
             }
             LockupContentType::LockupContentTypeVideo => {
+                let num_metadata_rows = md.metadata.content_metadata_view_model.metadata_rows.len();
                 let mut mdr = md
                     .metadata
                     .content_metadata_view_model
                     .metadata_rows
                     .into_iter();
-                let channel = mdr
-                    .next()
-                    .and_then(|r| r.metadata_parts.into_iter().next())
-                    .and_then(|p| ChannelTag::try_from(p.into_text_component()).ok());
+                let channel = if num_metadata_rows > 1 {
+                    mdr.next()
+                        .and_then(|r| r.metadata_parts.into_iter().next())
+                        .and_then(|p| ChannelTag::try_from(p.into_text_component()).ok())
+                } else {
+                    None
+                };
                 let (view_count, publish_date_txt) = mdr
                     .next()
                     .map(|metadata_row| {
