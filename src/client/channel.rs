@@ -9,7 +9,7 @@ use crate::{
     error::{Error, ExtractionError},
     model::{
         paginator::{ContinuationEndpoint, Paginator},
-        Channel, ChannelInfo, PlaylistItem, Verification, VideoItem,
+        Channel, ChannelInfo, ChannelPost, PlaylistItem, Poll, Verification, VideoItem,
     },
     param::{ChannelOrder, ChannelVideoTab, Language},
     serializer::{text::TextComponent, MapResult},
@@ -41,6 +41,8 @@ enum ChannelTab {
     Playlists,
     #[serde(rename = "EgZzZWFyY2jyBgQKAloA")]
     Search,
+    #[serde(rename = "EgVwb3N0c_IGBAoCSgA%3D")]
+    Posts,
 }
 
 impl From<ChannelVideoTab> for ChannelTab {
@@ -192,6 +194,166 @@ impl RustyPipeQuery {
             },
         )
         .await
+    }
+}
+
+impl RustyPipeQuery {
+    /// Get the posts from the "Posts" (formerly "Community") tab of a YouTube channel
+    #[tracing::instrument(skip(self), level = "error")]
+    pub async fn channel_posts<S: AsRef<str> + Debug>(
+        &self,
+        channel_id: S,
+    ) -> Result<Paginator<ChannelPost>, Error> {
+        let channel_id = channel_id.as_ref();
+        let request_body = QChannel {
+            browse_id: channel_id,
+            params: ChannelTab::Posts,
+            query: None,
+        };
+
+        self.execute_request::<response::channel_posts::ChannelPosts, _, _>(
+            ClientType::Desktop,
+            "channel_posts",
+            channel_id,
+            "browse",
+            &request_body,
+        )
+        .await
+    }
+
+    /// Get more posts of a channel using the continuation token of a previous page
+    #[tracing::instrument(skip(self), level = "error")]
+    pub async fn channel_posts_continuation<S: AsRef<str> + Debug>(
+        &self,
+        ctoken: S,
+    ) -> Result<Paginator<ChannelPost>, Error> {
+        let ctoken = ctoken.as_ref();
+        let request_body = QContinuation {
+            continuation: ctoken,
+        };
+
+        self.execute_request::<response::channel_posts::ChannelPosts, _, _>(
+            ClientType::Desktop,
+            "channel_posts_continuation",
+            ctoken,
+            "browse",
+            &request_body,
+        )
+        .await
+    }
+}
+
+impl Paginator<ChannelPost> {
+    /// Get the next page from the paginator (or `None` if the paginator is exhausted)
+    pub async fn next<Q: AsRef<RustyPipeQuery>>(&self, query: Q) -> Result<Option<Self>, Error> {
+        Ok(match &self.ctoken {
+            Some(ctoken) => Some(query.as_ref().channel_posts_continuation(ctoken).await?),
+            _ => None,
+        })
+    }
+}
+
+impl MapResponse<Paginator<ChannelPost>> for response::channel_posts::ChannelPosts {
+    fn map_response(
+        self,
+        ctx: &MapRespCtx<'_>,
+    ) -> Result<MapResult<Paginator<ChannelPost>>, ExtractionError> {
+        use response::channel_posts::{Attachment, PostListItem};
+
+        let mut warnings = Vec::new();
+        let mut items: Vec<PostListItem> = Vec::new();
+
+        if let Some(contents) = self.contents {
+            let tab = contents
+                .two_column_browse_results_renderer
+                .tabs
+                .into_iter()
+                .find(|t| t.tab_renderer.selected)
+                .ok_or(ExtractionError::InvalidData("no selected tab".into()))?;
+            if let Some(content) = tab.tab_renderer.content {
+                let mut sections = content.section_list_renderer.contents;
+                warnings.append(&mut sections.warnings);
+                for section in sections.c {
+                    let mut section_items = section.item_section_renderer.contents;
+                    warnings.append(&mut section_items.warnings);
+                    items.append(&mut section_items.c);
+                }
+            }
+        }
+        for action in self.on_response_received_endpoints {
+            let mut action_items = action.append_continuation_items_action.continuation_items;
+            warnings.append(&mut action_items.warnings);
+            items.append(&mut action_items.c);
+        }
+
+        let mut posts = Vec::new();
+        let mut ctoken = None;
+        for item in items {
+            match item {
+                PostListItem::BackstagePostThreadRenderer { post } => {
+                    let post = post.backstage_post_renderer;
+                    let mut images = Vec::new();
+                    let mut video = None;
+                    let mut poll = None;
+                    match post.backstage_attachment {
+                        Some(Attachment::BackstageImageRenderer(image)) => {
+                            images.push(image.image.into());
+                        }
+                        Some(Attachment::PostMultiImageRenderer { images: imgs }) => {
+                            images.extend(
+                                imgs.into_iter()
+                                    .map(|i| i.backstage_image_renderer.image.into()),
+                            );
+                        }
+                        Some(Attachment::VideoRenderer(renderer)) => {
+                            let mut mapper =
+                                response::YouTubeListMapper::<VideoItem>::new(ctx.lang);
+                            mapper.map_response(MapResult {
+                                c: vec![YouTubeListItem::VideoRenderer(renderer)],
+                                warnings: Vec::new(),
+                            });
+                            warnings.append(&mut mapper.warnings);
+                            video = mapper.items.into_iter().next();
+                        }
+                        Some(Attachment::PollRenderer(p)) => {
+                            poll = Some(Poll {
+                                choices: p.choices.into_iter().map(|c| c.text).collect(),
+                                vote_count: p.total_votes.and_then(|v| {
+                                    util::parse_large_numstr_or_warn(&v, ctx.lang, &mut warnings)
+                                }),
+                            });
+                        }
+                        None => {}
+                    }
+                    posts.push(ChannelPost {
+                        id: post.post_id,
+                        text: post.content_text.unwrap_or_default().into(),
+                        publish_date: timeago::parse_timeago_dt_or_warn(
+                            ctx.lang,
+                            &post.published_time_text,
+                            &mut warnings,
+                        ),
+                        publish_date_txt: post.published_time_text,
+                        like_count: post.vote_count.and_then(|v| {
+                            util::parse_large_numstr_or_warn(&v, ctx.lang, &mut warnings)
+                        }),
+                        images,
+                        video,
+                        poll,
+                    });
+                }
+                PostListItem::ContinuationItemRenderer(r) => {
+                    if ctoken.is_none() {
+                        ctoken = r.continuation_endpoint.into_token();
+                    }
+                }
+            }
+        }
+
+        Ok(MapResult {
+            c: Paginator::new(None, posts, ctoken),
+            warnings,
+        })
     }
 }
 

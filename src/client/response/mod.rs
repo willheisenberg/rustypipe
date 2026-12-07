@@ -1,4 +1,5 @@
 pub(crate) mod channel;
+pub(crate) mod channel_posts;
 pub(crate) mod music_artist;
 pub(crate) mod music_charts;
 pub(crate) mod music_details;

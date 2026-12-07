@@ -755,6 +755,41 @@ impl Verification {
     }
 }
 
+/// Post on the "Posts" (formerly "Community") tab of a YouTube channel
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ChannelPost {
+    /// Unique YouTube Post-ID (e.g. `Ugkxa95b-j6DfmAnS7Ytwl-Kl9Pe9uLMxk_j`)
+    pub id: String,
+    /// Post text
+    pub text: RichText,
+    /// Post publishing date.
+    ///
+    /// [`None`] if the date could not be parsed.
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub publish_date: Option<OffsetDateTime>,
+    /// Textual post publish date (e.g. `2 days ago`), depends on language setting
+    pub publish_date_txt: String,
+    /// Number of likes
+    pub like_count: Option<u64>,
+    /// Attached images, each in different resolutions
+    pub images: Vec<Vec<Thumbnail>>,
+    /// Attached video
+    pub video: Option<VideoItem>,
+    /// Attached poll
+    pub poll: Option<Poll>,
+}
+
+/// Poll attached to a [`ChannelPost`]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Poll {
+    /// Answers to choose from
+    pub choices: Vec<String>,
+    /// Total number of votes
+    pub vote_count: Option<u64>,
+}
+
 /// Comment under a YouTube video
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[non_exhaustive]
