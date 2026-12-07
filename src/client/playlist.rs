@@ -41,7 +41,7 @@ impl MapResponse<Playlist> for response::Playlist {
             return Err(response::alerts_to_err(ctx.id, self.alerts));
         };
 
-        let video_items = contents
+        let content = contents
             .two_column_browse_results_renderer
             .contents
             .into_iter()
@@ -50,23 +50,10 @@ impl MapResponse<Playlist> for response::Playlist {
                 "twoColumnBrowseResultsRenderer empty",
             )))?
             .tab_renderer
-            .content
-            .section_list_renderer
-            .contents
-            .into_iter()
-            .next()
-            .ok_or(ExtractionError::InvalidData(Cow::Borrowed(
-                "sectionListRenderer empty",
-            )))?
-            .item_section_renderer
-            .contents
-            .into_iter()
-            .next()
-            .ok_or(ExtractionError::InvalidData(Cow::Borrowed(
-                "itemSectionRenderer empty",
-            )))?
-            .playlist_video_list_renderer
-            .contents;
+            .content;
+        // Contains an item section with either a `playlistVideoListRenderer` (before 2026)
+        // or the videos as `lockupViewModel` items, followed by a continuation item
+        let video_items = content.section_list_renderer.contents;
 
         let mut mapper = response::YouTubeListMapper::<VideoItem>::new(ctx.lang);
         mapper.map_response(video_items);

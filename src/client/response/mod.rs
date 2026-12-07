@@ -149,6 +149,8 @@ pub(crate) struct Thumbnail {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ContinuationItemRenderer {
+    /// `continuationItemViewModel` (2026) uses `continuationCommand`
+    #[serde(alias = "continuationCommand")]
     pub continuation_endpoint: ContinuationEndpoint,
 }
 
@@ -157,6 +159,13 @@ pub(crate) struct ContinuationItemRenderer {
 pub(crate) enum ContinuationEndpoint {
     ContinuationCommand(ContinuationCommandWrap),
     CommandExecutorCommand(CommandExecutorCommandWrap),
+    InnertubeCommand(InnertubeCommandWrap),
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct InnertubeCommandWrap {
+    pub innertube_command: ContinuationCommandWrap,
 }
 
 #[derive(Debug, Deserialize)]
@@ -189,6 +198,7 @@ impl ContinuationEndpoint {
     pub fn into_token(self) -> Option<String> {
         match self {
             Self::ContinuationCommand(cmd) => Some(cmd.continuation_command.token),
+            Self::InnertubeCommand(cmd) => Some(cmd.innertube_command.continuation_command.token),
             Self::CommandExecutorCommand(cmd) => cmd
                 .command_executor_command
                 .commands
@@ -702,6 +712,7 @@ pub(crate) struct ThumbnailViewModelWrap {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ImageViewOl {
     pub image: Thumbnails,
+    #[serde(default)]
     #[serde_as(as = "VecSkipError<_>")]
     pub overlays: Vec<ImageViewOverlay>,
 }
@@ -709,6 +720,8 @@ pub(crate) struct ImageViewOl {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ImageViewOverlay {
+    /// Renamed by YouTube to `thumbnailOverlayBadgeViewModel` (2026)
+    #[serde(alias = "thumbnailOverlayBadgeViewModel")]
     pub thumbnail_bottom_overlay_view_model: ThumbnailBottomOverlayViewModel,
 }
 
@@ -716,6 +729,8 @@ pub(crate) struct ImageViewOverlay {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ThumbnailBottomOverlayViewModel {
+    /// Renamed by YouTube to `thumbnailBadges` (2026)
+    #[serde(alias = "thumbnailBadges")]
     #[serde_as(as = "VecSkipError<_>")]
     pub badges: Vec<ThumbnailBadges>,
 }

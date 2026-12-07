@@ -4,7 +4,10 @@ use serde_with::{
 };
 use time::OffsetDateTime;
 
-use super::{ChannelBadge, ContentImage, ContinuationItemRenderer, PhMetadataView, Thumbnails};
+use super::{
+    ChannelBadge, ContentImage, ContinuationItemRenderer, PhMetadataView, ThumbnailViewModelWrap,
+    Thumbnails,
+};
 use crate::{
     model::{Channel, ChannelItem, ChannelTag, PlaylistItem, VideoItem, YouTubeItem},
     param::Language,
@@ -39,6 +42,7 @@ pub(crate) enum YouTubeListItem {
 
     /// Continuation items are located at the end of a list
     /// and contain the continuation token for progressive loading
+    #[serde(alias = "continuationItemViewModel")]
     ContinuationItemRenderer(ContinuationItemRenderer),
 
     /// Corrected search query
@@ -63,7 +67,13 @@ pub(crate) enum YouTubeListItem {
     /// as of 11.10.2022
     ///
     /// GridRenderer: contains videos on channel page
-    #[serde(alias = "expandedShelfContentsRenderer", alias = "gridRenderer")]
+    ///
+    /// PlaylistVideoListRenderer: contains videos on playlist page (before 2026)
+    #[serde(
+        alias = "expandedShelfContentsRenderer",
+        alias = "gridRenderer",
+        alias = "playlistVideoListRenderer"
+    )]
     ItemSectionRenderer {
         #[cfg(feature = "userdata")]
         header: Option<ItemSectionHeader>,
@@ -152,7 +162,9 @@ pub(crate) struct ReelItemRenderer {
 pub(crate) struct ShortsLockupViewModel {
     /// `shorts-shelf-item-[video_id]`
     pub entity_id: String,
-    pub thumbnail: Thumbnails,
+    pub thumbnail: Option<Thumbnails>,
+    /// Replaces `thumbnail` since 2026
+    pub thumbnail_view_model: Option<ThumbnailViewModelWrap>,
     pub overlay_metadata: ShortsOverlayMetadata,
 }
 
@@ -185,6 +197,11 @@ pub(crate) struct LockupViewModel {
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 #[allow(clippy::enum_variant_names)]
 pub(crate) enum LockupContentType {
+    /// Shows and podcasts are playlists as well
+    #[serde(
+        alias = "LOCKUP_CONTENT_TYPE_SHOW",
+        alias = "LOCKUP_CONTENT_TYPE_PODCAST"
+    )]
     LockupContentTypePlaylist,
     LockupContentTypeVideo,
     #[default]
@@ -593,7 +610,13 @@ impl<T> YouTubeListMapper<T> {
                 id: video_id.to_owned(),
                 name: video.overlay_metadata.primary_text,
                 duration: None,
-                thumbnail: video.thumbnail.into(),
+                thumbnail: video
+                    .thumbnail
+                    .or(video
+                        .thumbnail_view_model
+                        .map(|t| t.thumbnail_view_model.image))
+                    .map(Into::into)
+                    .unwrap_or_default(),
                 channel: self.channel.clone(),
                 publish_date: None,
                 publish_date_txt: None,
@@ -731,11 +754,7 @@ impl<T> YouTubeListMapper<T> {
                     video_count: tn
                         .overlays
                         .first()
-                        .and_then(|ol| {
-                            ol.thumbnail_bottom_overlay_view_model
-                                .badges
-                                .first()
-                        })
+                        .and_then(|ol| ol.thumbnail_bottom_overlay_view_model.badges.first())
                         .and_then(|badge| {
                             util::parse_numeric(&badge.thumbnail_badge_view_model.text).ok()
                         }),
@@ -780,11 +799,7 @@ impl<T> YouTubeListMapper<T> {
                     duration: tn
                         .overlays
                         .first()
-                        .and_then(|ol| {
-                            ol.thumbnail_bottom_overlay_view_model
-                                .badges
-                                .first()
-                        })
+                        .and_then(|ol| ol.thumbnail_bottom_overlay_view_model.badges.first())
                         .and_then(|badge| {
                             util::parse_video_length(&badge.thumbnail_badge_view_model.text)
                         }),

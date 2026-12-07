@@ -37,7 +37,7 @@ enum ChannelTab {
     Shorts,
     #[serde(rename = "EgdzdHJlYW1z8gYECgJ6AA%3D%3D")]
     Live,
-    #[serde(rename = "EglwbGF5bGlzdHMgAQ%3D%3D")]
+    #[serde(rename = "EglwbGF5bGlzdHPyBgQKAkIA")]
     Playlists,
     #[serde(rename = "EgZzZWFyY2jyBgQKAloA")]
     Search,
