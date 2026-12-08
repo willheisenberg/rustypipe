@@ -1,5 +1,14 @@
 # ![RustyPipe](https://codeberg.org/ThetaDev/rustypipe/raw/branch/main/notes/logo.svg)
 
+> [!NOTE]
+> **This is an unofficial fork of [RustyPipe](https://codeberg.org/ThetaDev/rustypipe)** (based on the
+> [fork used by Pipeline](https://gitlab.com/schmiddi-on-mobile/rustypipe)), maintained for
+> [my Pipeline fork](https://github.com/willheisenberg/pipeline). The changes were developed with the help of AI tools (Claude).
+>
+> **Additions:** channel posts (community tab with images, videos and polls) and parser fixes for the
+> current YouTube layouts of shorts, playlists and playlist videos. The changes are on the default branch `pipeline-fixes`.
+
+
 [![Current crates.io version](https://img.shields.io/crates/v/rustypipe.svg)](https://crates.io/crates/rustypipe)
 [![License](https://img.shields.io/badge/License-GPL--3-blue.svg?style=flat)](https://opensource.org/licenses/GPL-3.0)
 [![Docs](https://img.shields.io/docsrs/rustypipe/latest?style=flat)](https://docs.rs/rustypipe)
